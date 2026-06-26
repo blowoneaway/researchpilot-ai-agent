@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc
+*.py[cod]
+*.egg-info/
+*.log
+.venv/
+venv/
+
+# Environment
+.env
+backend/.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime artifacts
+uploads/*
+backend/uploads/*
+!uploads/.gitkeep
+!backend/uploads/.gitkeep
+
+outputs/*
+!outputs/.gitkeep
+!outputs/charts/
+!outputs/reports/
+outputs/charts/*
+outputs/reports/*
+!outputs/charts/.gitkeep
+!outputs/reports/.gitkeep
+
+backend/outputs/*
+!backend/outputs/.gitkeep
+!backend/outputs/charts/
+!backend/outputs/reports/
+backend/outputs/charts/*
+backend/outputs/reports/*
+!backend/outputs/charts/.gitkeep
+!backend/outputs/reports/.gitkeep
