@@ -2,12 +2,17 @@
 
 import json
 import os
+from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 
 from tools.agent_tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
 
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 DEFAULT_MODEL = "gpt-4o-mini"
 MAX_TOOL_ROUNDS = 6

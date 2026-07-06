@@ -1,90 +1,103 @@
 # ResearchPilot
 
-ResearchPilot is a FastAPI-based AI research experiment agent that uses OpenAI-compatible function calling to analyze machine learning experiment CSV files.
+ResearchPilot is a FastAPI-based AI research experiment agent. Upload a machine-learning experiment CSV, ask a question in natural language, and receive an evidence-based answer with transparent tool traces, generated charts, and an optional Markdown report.
 
-It is designed as a compact AI Engineering project: upload an experiment CSV, ask a natural language question, and get an evidence-based answer with transparent tool traces, generated charts, and an optional Markdown report.
+ResearchPilot 是一个基于 FastAPI 和 OpenAI-compatible Tool Calling 的科研实验分析 Agent。它可以读取机器学习实验 CSV，通过自然语言问题自动完成字段识别、模型比较、训练问题检测、图表生成和 Markdown 报告生成。
 
 ## Highlights
 
-- AI Agent for machine learning experiment analysis
-- OpenAI-compatible Tool Calling, including DeepSeek-compatible configuration
-- Transparent `tool_trace` for agent decision visibility
-- CSV experiment analysis with schema detection
-- Model comparison across accuracy, F1, and loss metrics
-- Chart generation for model metrics and training curves
-- Training issue detection for loss oscillation, increasing loss, and possible instability
-- Markdown report generation for shareable experiment summaries
+- OpenAI-compatible Tool Calling，支持 OpenAI、DeepSeek 等兼容服务
+- 返回完整 `tool_trace`，便于观察 Agent 的工具选择和执行结果
+- 自动识别 model、accuracy、F1、loss、epoch、lr 和 batch size 字段
+- 比较模型指标并选出表现最佳的模型
+- 生成指标对比图和训练曲线
+- 检测 loss oscillation、loss increase 和可能的训练不稳定
+- 生成可分享的 Markdown 实验报告
+- 支持本地运行与 Docker Compose 部署
 
-## Tech Stack
+## Demo Result
 
-- Python
-- FastAPI
-- Pandas
-- Matplotlib
-- OpenAI-compatible API / DeepSeek
-- Pydantic
-- Uvicorn
+使用仓库中的 `backend/examples/experiment_results.csv` 进行完整分析时，ResearchPilot 会识别 9 条实验记录，并根据最高 accuracy 选出 `roberta-base`：
+
+- Best accuracy: `0.889`
+- Best F1: `0.883`
+- Lowest loss: `0.329`
+- Generated charts: `2`
+- Generated report: `1`
+
+### Model Metric Comparison
+
+![Model metric comparison](docs/images/metric_comparison.png)
+
+### Training Curve
+
+![Training curve](docs/images/training_curve.png)
 
 ## Agent Workflow
 
 ```mermaid
 flowchart TD
-    A[User uploads CSV] --> B[FastAPI Backend]
-    B --> C[File Parser]
-    C --> D[LLM Agent]
-    D --> E{Tool Calling}
-    E --> F[Schema Detection Tool]
-    E --> G[Model Comparison Tool]
-    E --> H[Chart Generation Tool]
-    E --> I[Training Issue Detection Tool]
-    E --> L[Markdown Report Tool]
-    F --> J[Tool Trace]
-    G --> J
-    H --> J
-    I --> J
-    L --> J
-    J --> K[Final Answer + Charts + Markdown Report]
+    A[Upload experiment CSV] --> B[FastAPI Backend]
+    B --> C[LLM Agent]
+    C --> D{Tool Calling}
+    D --> E[Read CSV]
+    D --> F[Inspect Schema]
+    D --> G[Compare Models]
+    D --> H[Generate Charts]
+    D --> I[Detect Training Issues]
+    D --> J[Generate Report]
+    E --> K[Tool Trace]
+    F --> K
+    G --> K
+    H --> K
+    I --> K
+    J --> K
+    K --> L[Answer + Charts + Report]
 ```
+
+## Tech Stack
+
+- Python 3.11+
+- FastAPI and Uvicorn
+- Pandas and Matplotlib
+- OpenAI Python SDK
+- Pydantic
+- Pytest
+- Docker Compose
 
 ## Project Structure
 
 ```text
 researchpilot-ai-agent/
 |-- backend/
-|   |-- app.py
-|   |-- agent.py
-|   |-- Dockerfile
-|   |-- requirements.txt
+|   |-- app.py                 # FastAPI endpoints
+|   |-- agent.py               # Tool-calling Agent loop
+|   |-- tools/                 # Analysis and generation tools
+|   |-- tests/                 # Automated tests
+|   |-- examples/              # Example experiment CSV
+|   |-- uploads/               # Runtime uploads
+|   |-- outputs/               # Generated charts and reports
 |   |-- .env.example
-|   |-- examples/
-|   |   `-- experiment_results.csv
-|   |-- outputs/
-|   |   |-- .gitkeep
-|   |   |-- charts/
-|   |   |   `-- .gitkeep
-|   |   `-- reports/
-|   |       `-- .gitkeep
-|   |-- tests/
-|   |-- tools/
-|   `-- uploads/
-|       `-- .gitkeep
-|-- docs/
-|   `-- images/
-|       `-- .gitkeep
+|   |-- Dockerfile
+|   `-- requirements.txt
+|-- docs/images/               # README demo images
 |-- docker-compose.yml
 `-- README.md
 ```
 
 ## Local Setup
 
-```bash
+Run the following commands from the project root:
+
+```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-Create `backend/.env` from `backend/.env.example`:
+Configure `backend/.env`:
 
 ```env
 OPENAI_API_KEY=your_api_key
@@ -92,51 +105,51 @@ OPENAI_BASE_URL=https://api.openai.com/v1
 MODEL_NAME=gpt-4o-mini
 ```
 
-You can replace the base URL and model with DeepSeek or another OpenAI-compatible provider:
+For DeepSeek:
 
 ```env
 OPENAI_BASE_URL=https://api.deepseek.com
 MODEL_NAME=deepseek-chat
 ```
 
-Start the API:
+`backend/.env` is loaded automatically when the Agent starts. Existing process-level environment variables take precedence over values in the file.
 
-```bash
+Start the API from the `backend` directory:
+
+```powershell
 uvicorn app:app --reload
 ```
 
-Open Swagger UI:
-
-```text
-http://127.0.0.1:8000/docs
-```
+Open the interactive Swagger documentation at <http://127.0.0.1:8000/docs>.
 
 ## Docker
 
-From the project root:
+Run from the project root:
 
-```bash
+```powershell
 docker compose up --build
 ```
 
-The backend will be available at:
+The API will be available at <http://127.0.0.1:8000> and the Swagger documentation at <http://127.0.0.1:8000/docs>.
 
-```text
-http://127.0.0.1:8000
-```
+Uploaded files and generated outputs are persisted through the bind mounts configured in `docker-compose.yml`.
 
 ## API Usage
 
-### `POST /api/upload`
+### Health Check
 
-Uploads a CSV file and returns a `file_id` plus a compact preview.
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+### Upload a CSV
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/upload" \
-  -F "file=@examples/experiment_results.csv"
+  -F "file=@backend/examples/experiment_results.csv"
 ```
 
-Example response:
+The response contains a `file_id` and a compact preview:
 
 ```json
 {
@@ -150,50 +163,32 @@ Example response:
 }
 ```
 
-### `POST /api/chat`
+### Ask the Agent
 
-Asks the agent a natural language question about an uploaded CSV.
+Use the `file_id` returned by the upload endpoint:
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/chat" \
   -H "Content-Type: application/json" \
-  -d '{"file_id":"abc123","question":"Which model performs best? Generate charts and a short report."}'
+  -d '{"file_id":"abc123","question":"Compare the models, generate charts, and create a short report."}'
 ```
 
-Response fields:
+Response shape:
 
 ```json
 {
-  "answer": "...",
-  "tool_trace": [],
-  "charts": [],
-  "report_path": "..."
-}
-```
-
-Example response:
-
-```json
-{
-  "answer": "RoBERTa performs best, with the highest accuracy and F1 score in the final epoch.",
+  "answer": "roberta-base performs best based on accuracy (0.8890).",
   "tool_trace": [
     {
       "tool": "compare_models_tool",
       "arguments": {"file_id": "abc123"},
       "result": {
         "best_model": {
-          "model": "RoBERTa",
+          "model": "roberta-base",
           "selection_metric": "accuracy",
           "selection_rule": "highest",
-          "value": 0.88
+          "value": 0.889
         }
-      }
-    },
-    {
-      "tool": "plot_metrics_tool",
-      "arguments": {"file_id": "abc123"},
-      "result": {
-        "charts": ["outputs/charts/abc123_metric_comparison.png"]
       }
     }
   ],
@@ -205,37 +200,44 @@ Example response:
 }
 ```
 
+The actual `tool_trace` can contain several calls depending on the question. A full analysis request typically invokes CSV reading, schema detection, model comparison, chart generation, issue detection, and report generation.
+
 ## Example Questions
 
 ```text
 Which model performs best in this experiment?
 Why does model A perform worse than model B?
-Is there any sign of overfitting?
-Generate a short experiment summary.
+Is there any sign of overfitting or unstable loss?
+Generate comparison charts and a short experiment report.
 ```
 
-## Screenshots
+## Tests
 
-> Add Swagger UI screenshot here: `docs/images/swagger.png`
-> Add tool_trace response screenshot here: `docs/images/tool_trace.png`
+Run all tests from the `backend` directory:
+
+```powershell
+python -m pytest -q
+```
+
+The test suite covers:
+
+- Health check and CSV upload
+- Successful and failed `/api/chat` requests
+- LLM provider error conversion
+- Schema alias detection
+- Numeric metric conversion and best-model selection
+- Agent analysis tools, chart generation, and report generation
 
 ## Resume Description
 
-ResearchPilot: Built a FastAPI-based AI research experiment agent using OpenAI-compatible function calling to analyze machine learning experiment CSVs. Implemented tool orchestration for schema inspection, model comparison, chart generation, and training issue detection, returning transparent tool traces for agent decision visibility.
+**English:** Built a FastAPI-based AI research experiment agent using OpenAI-compatible function calling to analyze machine-learning experiment CSV files. Implemented tool orchestration for schema inspection, model comparison, chart generation, training issue detection, and Markdown report generation, with transparent tool traces for decision visibility.
 
-ResearchPilot：基于 FastAPI + OpenAI-compatible Tool Calling 构建 AI 科研实验分析 Agent，支持上传机器学习实验 CSV，通过自然语言提问触发字段识别、模型对比、图表生成和训练问题检测等工具调用，返回分析结论、图表与透明 tool_trace，体现 Agent 决策过程可解释性。
+**中文：** 基于 FastAPI 和 OpenAI-compatible Tool Calling 构建 AI 科研实验分析 Agent，支持上传机器学习实验 CSV，并通过自然语言问题触发字段识别、模型对比、图表生成、训练问题检测和 Markdown 报告生成；API 返回分析结论与完整工具调用轨迹，使 Agent 的决策过程更加透明、可解释。
 
 ## Roadmap
 
-- V1.5: Open-source polish
-- V2: Planner + Memory + Reflection
-- V3: PDF / train.log / config.yaml analysis
+- V1.5: Open-source polish and stable demo
+- V2: Planner, Memory, and Reflection
+- V3: PDF, `train.log`, and `config.yaml` analysis
 - V4: LangGraph workflow
 - V5: Multi-agent research copilot
-
-## Run Tests
-
-```bash
-cd backend
-pytest
-```

@@ -5,6 +5,7 @@ from uuid import uuid4
 from tools.agent_tools import (
     compare_models_tool,
     detect_training_issue_tool,
+    generate_report_tool,
     inspect_schema_tool,
     plot_metrics_tool,
     read_csv_tool,
@@ -28,6 +29,7 @@ def test_agent_tools_cover_core_analysis_flow():
     comparison = compare_models_tool(file_id)
     charts = plot_metrics_tool(file_id)
     issues = detect_training_issue_tool(file_id)
+    report = generate_report_tool(file_id)
 
     assert preview["row_count"] == 9
     assert schema["detected_fields"]["model"] == "model"
@@ -35,3 +37,7 @@ def test_agent_tools_cover_core_analysis_flow():
     assert charts["charts"]
     assert all(Path(chart).exists() for chart in charts["charts"])
     assert "summary" in issues
+    assert Path(report["report_path"]).exists()
+    assert "# ResearchPilot Experiment Report" in Path(
+        report["report_path"]
+    ).read_text(encoding="utf-8")
