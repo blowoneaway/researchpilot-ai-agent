@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: researchpilot-ai-agent
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: CHAT_API_KEY
+        sync: false
+      - key: CHAT_BASE_URL
+        value: https://api.deepseek.com
+      - key: CHAT_MODEL
+        value: deepseek-v4-flash
+      - key: EMBEDDING_PROVIDER
+        value: local
+      - key: EMBEDDING_MODEL
+        value: BAAI/bge-small-zh-v1.5
+      - key: EMBEDDING_THREADS
+        value: "2"

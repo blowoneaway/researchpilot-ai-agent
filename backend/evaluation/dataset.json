@@ -1,0 +1,28 @@
+[
+  {"id":"csv-best-model","question":"Which model performs best? Give the metric and value.","inputs":["csv"],"expected_route":"csv","expected_tools":["compare_models_tool"],"answer_keywords":["roberta-base","0.889"]},
+  {"id":"csv-best-accuracy","question":"Find the highest accuracy and identify its model.","inputs":["csv"],"expected_route":"csv","expected_tools":["compare_models_tool"],"answer_keywords":["roberta-base","accuracy"]},
+  {"id":"csv-f1-comparison","question":"Compare model F1 results and summarize the leader.","inputs":["csv"],"expected_route":"csv","expected_tools":["compare_models_tool"],"answer_keywords":["roberta-base"]},
+  {"id":"csv-schema","question":"Inspect the dataset schema and list the detected experiment fields.","inputs":["csv"],"expected_route":"csv","expected_tools":["inspect_schema_tool"],"answer_keywords":["accuracy","loss"]},
+  {"id":"csv-preview","question":"Read the experiment file and tell me how many rows it has.","inputs":["csv"],"expected_route":"csv","expected_tools":["read_csv_tool"],"answer_keywords":["9"]},
+  {"id":"csv-training-risk","question":"Check whether the experiment shows unstable training or overfitting.","inputs":["csv"],"expected_route":"csv","expected_tools":["detect_training_issue_tool"],"answer_keywords":["training"]},
+  {"id":"csv-loss","question":"Analyze the loss trend and flag any training issue.","inputs":["csv"],"expected_route":"csv","expected_tools":["detect_training_issue_tool"],"answer_keywords":["loss"]},
+  {"id":"csv-chart","question":"Generate model metric comparison charts.","inputs":["csv"],"expected_route":"csv","expected_tools":["plot_metrics_tool"],"answer_keywords":["chart"]},
+  {"id":"csv-report","question":"Create a concise experiment report.","inputs":["csv"],"expected_route":"csv","expected_tools":["generate_report_tool"],"answer_keywords":["report"]},
+  {"id":"csv-evidence","question":"Give an evidence-based recommendation for the model to select.","inputs":["csv"],"expected_route":"csv","expected_tools":["compare_models_tool"],"answer_keywords":["roberta-base"]},
+
+  {"id":"rag-f1","question":"Why can F1 be more useful than accuracy?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["precision","recall"],"requires_citation":true},
+  {"id":"rag-overfitting","question":"What validation pattern suggests overfitting?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["validation loss","training loss"],"requires_citation":true},
+  {"id":"rag-early-stopping","question":"How does early stopping help generalization?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["validation","improves"],"requires_citation":true},
+  {"id":"rag-learning-rate-high","question":"What happens when the learning rate is too high?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["oscillation","divergence"],"requires_citation":true},
+  {"id":"rag-batch-size","question":"Explain the trade-off between large and small batches.","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["memory","noise"],"requires_citation":true},
+  {"id":"rag-macro-micro","question":"What is the difference between macro F1 and micro F1?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["class","aggregates"],"requires_citation":true},
+  {"id":"rag-reproducibility","question":"What should be recorded for a reproducible experiment?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["seed","hyperparameters"],"requires_citation":true},
+  {"id":"rag-calibration","question":"How can probability calibration be evaluated?","inputs":["rag"],"expected_route":"rag","expected_tools":["rag_retriever"],"answer_keywords":["reliability","calibration"],"requires_citation":true},
+
+  {"id":"both-best-context","question":"Combine the results and handbook to explain the best model and why F1 matters.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["compare_models_tool","rag_retriever"],"answer_keywords":["roberta-base","f1"],"requires_citation":true},
+  {"id":"both-training-risk","question":"Use the experiment and handbook to assess one training risk and a mitigation.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["detect_training_issue_tool","rag_retriever"],"answer_keywords":["training"],"requires_citation":true},
+  {"id":"both-metric-choice","question":"Relate the measured model metrics to the handbook guidance on imbalanced classification.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["compare_models_tool","rag_retriever"],"answer_keywords":["f1"],"requires_citation":true},
+  {"id":"both-learning-rate","question":"Analyze the experiment and use the handbook to explain learning-rate risk.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["detect_training_issue_tool","rag_retriever"],"answer_keywords":["learning rate"],"requires_citation":true},
+  {"id":"both-recommendation","question":"Recommend a model using measured evidence and relevant handbook limitations.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["compare_models_tool","rag_retriever"],"answer_keywords":["roberta-base"],"requires_citation":true},
+  {"id":"both-report","question":"Produce a research summary combining experiment metrics with reproducibility guidance.","inputs":["csv","rag"],"expected_route":"both","expected_tools":["generate_report_tool","rag_retriever"],"answer_keywords":["experiment"],"requires_citation":true}
+]

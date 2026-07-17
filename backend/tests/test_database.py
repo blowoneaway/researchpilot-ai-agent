@@ -18,3 +18,4 @@ def test_knowledge_metadata_roundtrip(tmp_path, monkeypatch):
     database.init_db()
     database.save_knowledge_metadata("kb-1", "paper.pdf", 7)
     assert database.list_knowledge_documents()[0]["chunk_count"] == 7
+    assert database.get_knowledge_document("kb-1")["filename"] == "paper.pdf"

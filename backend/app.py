@@ -5,18 +5,20 @@ Backend MVP for an AI research experiment agent.
 """
 
 import logging
+import json
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from agent import run_agent
+from workflow import run_research_graph, stream_research_graph
 from database import (
-    add_message, create_conversation, get_conversation, init_db,
+    add_message, create_conversation, get_conversation, get_knowledge_document, init_db,
     list_conversations, list_knowledge_documents, save_knowledge_metadata,
 )
 from tools.agent_tools import build_file_preview, get_upload_path
@@ -103,24 +105,8 @@ async def chat(request: ChatRequest) -> dict:
     if not file_id and not request.knowledge_id:
         raise HTTPException(status_code=400, detail="file_id or knowledge_id is required.")
 
-    sources = []
-    agent_question = question
-    if request.knowledge_id:
-        try:
-            from knowledge_base import retrieve_knowledge
-            rag = retrieve_knowledge(question, request.knowledge_id)
-            sources = rag["sources"]
-            context = "\n\n".join(item["content"] for item in sources)
-            agent_question = f"Use this retrieved knowledge as evidence:\n{context}\n\nQuestion: {question}"
-        except (ValueError, RuntimeError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
     try:
-        if file_id:
-            result = run_agent(file_id=file_id, question=agent_question)
-        else:
-            result = _answer_from_knowledge(agent_question)
-        result["sources"] = sources
+        result = run_research_graph(question, file_id, request.knowledge_id or "")
         result["conversation_id"] = request.conversation_id
         if request.conversation_id:
             add_message(request.conversation_id, "user", question, {"file_id": file_id, "knowledge_id": request.knowledge_id})
@@ -130,6 +116,38 @@ async def chat(request: ChatRequest) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(request: ChatRequest) -> StreamingResponse:
+    """Stream LangGraph route, tool, retrieval, and final-result events over SSE."""
+    file_id = request.file_id.strip()
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="question is required.")
+    if file_id:
+        try:
+            get_upload_path(file_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if not file_id and not request.knowledge_id:
+        raise HTTPException(status_code=400, detail="file_id or knowledge_id is required.")
+
+    def events():
+        try:
+            if request.conversation_id:
+                add_message(request.conversation_id, "user", question, {"file_id": file_id, "knowledge_id": request.knowledge_id})
+            for item in stream_research_graph(question, file_id, request.knowledge_id or ""):
+                if item["event"] == "result":
+                    item["data"]["conversation_id"] = request.conversation_id
+                    if request.conversation_id:
+                        add_message(request.conversation_id, "assistant", item["data"]["answer"], item["data"])
+                yield f"event: {item['event']}\ndata: {json.dumps(item['data'], ensure_ascii=False)}\n\n"
+        except Exception as exc:
+            logger.exception("Streaming workflow failed")
+            yield f"event: error\ndata: {json.dumps({'detail': str(exc)}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 # Backward-compatible endpoint for the earlier fixed-pipeline MVP.
@@ -185,31 +203,39 @@ def knowledge_documents() -> list[dict]:
     return list_knowledge_documents()
 
 
-@app.post("/api/knowledge")
-async def upload_knowledge(file: UploadFile = File(...)) -> dict:
+@app.get("/api/knowledge/{knowledge_id}")
+def knowledge_document(knowledge_id: str) -> dict:
     try:
-        from knowledge_base import index_document, save_knowledge_file
+        return get_knowledge_document(knowledge_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/knowledge", status_code=202)
+async def upload_knowledge(background_tasks: BackgroundTasks, file: UploadFile = File(...)) -> dict:
+    knowledge_id = ""
+    filename = Path(file.filename or "document").name
+    try:
+        from knowledge_base import save_knowledge_file
         knowledge_id, path = save_knowledge_file(file.filename or "", await file.read())
-        result = index_document(knowledge_id, path)
-        save_knowledge_metadata(knowledge_id, result["filename"], result["chunk_count"])
-        return result
-    except (ValueError, RuntimeError) as exc:
+        save_knowledge_metadata(knowledge_id, filename, 0, "indexing")
+        background_tasks.add_task(_index_knowledge_document, knowledge_id, path, filename)
+        return {"knowledge_id": knowledge_id, "filename": filename, "chunk_count": 0, "status": "indexing"}
+    except Exception as exc:
+        if knowledge_id:
+            save_knowledge_metadata(knowledge_id, filename, 0, "failed")
+        logger.exception("Knowledge indexing failed")
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _answer_from_knowledge(prompt: str) -> dict:
-    from openai import OpenAI
-    import os
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENAI_API_KEY is not set.")
-    client = OpenAI(api_key=api_key, base_url=os.getenv("OPENAI_BASE_URL") or None)
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL_NAME", "gpt-4o-mini"),
-        messages=[{"role": "system", "content": "Answer only from the supplied evidence. Say when evidence is insufficient."}, {"role": "user", "content": prompt}],
-        temperature=0.1,
-    )
-    return {"answer": response.choices[0].message.content or "No answer produced.", "tool_trace": [{"tool": "rag_retriever", "arguments": {}, "result": {"status": "completed"}}], "charts": [], "report_path": None}
+def _index_knowledge_document(knowledge_id: str, path: Path, filename: str) -> None:
+    try:
+        from knowledge_base import index_document
+        result = index_document(knowledge_id, path)
+        save_knowledge_metadata(knowledge_id, result["filename"], result["chunk_count"], "ready")
+    except Exception:
+        save_knowledge_metadata(knowledge_id, filename, 0, "failed")
+        logger.exception("Background knowledge indexing failed")
 
 
 FRONTEND_DIR = BASE_DIR.parent / "frontend"

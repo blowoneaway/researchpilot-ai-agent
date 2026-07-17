@@ -8,6 +8,7 @@ from uuid import uuid4
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_chroma import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from settings import embedding_config
 
 BASE_DIR = Path(__file__).resolve().parent
 KNOWLEDGE_DIR = BASE_DIR / "knowledge"
@@ -79,12 +80,13 @@ def _vector_store() -> Chroma:
 @lru_cache(maxsize=1)
 def _embeddings():
     """Build an embedding model independently from the chat provider."""
-    provider = os.getenv("EMBEDDING_PROVIDER", "local").lower()
+    config = embedding_config()
+    provider = config["provider"]
     if provider == "local":
         from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
 
         return FastEmbedEmbeddings(
-            model_name=os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5"),
+            model_name=config["model"],
             cache_dir=str(BASE_DIR / "models"),
             threads=int(os.getenv("EMBEDDING_THREADS", "4")),
         )
@@ -92,15 +94,15 @@ def _embeddings():
     if provider == "openai":
         from langchain_openai import OpenAIEmbeddings
 
-        api_key = os.getenv("EMBEDDING_API_KEY") or os.getenv("OPENAI_API_KEY")
+        api_key = config["api_key"]
         if not api_key:
             raise RuntimeError("EMBEDDING_API_KEY is required for OpenAI embeddings.")
         kwargs = {
-            "model": os.getenv("EMBEDDING_MODEL", "text-embedding-3-small"),
+            "model": config["model"],
             "api_key": api_key,
         }
-        if os.getenv("EMBEDDING_BASE_URL"):
-            kwargs["base_url"] = os.environ["EMBEDDING_BASE_URL"]
+        if config["base_url"]:
+            kwargs["base_url"] = config["base_url"]
         return OpenAIEmbeddings(**kwargs)
 
     raise RuntimeError("EMBEDDING_PROVIDER must be 'local' or 'openai'.")

@@ -51,3 +51,10 @@ def save_knowledge_metadata(document_id, filename, chunk_count, status="ready"):
 
 def list_knowledge_documents():
     with _connect() as db: return [dict(row) for row in db.execute("SELECT * FROM knowledge_documents ORDER BY created_at DESC").fetchall()]
+
+def get_knowledge_document(document_id):
+    with _connect() as db:
+        row = db.execute("SELECT * FROM knowledge_documents WHERE id = ?", (document_id,)).fetchone()
+    if not row:
+        raise KeyError("Knowledge document not found.")
+    return dict(row)

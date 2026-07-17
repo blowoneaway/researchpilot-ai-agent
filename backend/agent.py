@@ -1,7 +1,6 @@
 """OpenAI-compatible tool-calling agent for ResearchPilot."""
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +8,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 
 from tools.agent_tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
+from settings import chat_settings
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -33,7 +33,7 @@ plot_metrics_tool. For report requests, call generate_report_tool.
 def run_agent(file_id: str, question: str) -> dict:
     """Run the LLM agent and return answer, tool trace, and generated charts."""
     client = _build_client()
-    model = os.getenv("MODEL_NAME") or os.getenv("OPENAI_MODEL", DEFAULT_MODEL)
+    model = chat_settings().model
 
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -137,16 +137,12 @@ def run_agent(file_id: str, question: str) -> dict:
 
 
 def _build_client() -> OpenAI:
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
+    config = chat_settings()
+    if not config.api_key:
         raise RuntimeError(
-            "OPENAI_API_KEY is not set. Set it before calling /api/chat."
+            "CHAT_API_KEY is not set. Set it before calling /api/chat."
         )
-
-    base_url = os.getenv("OPENAI_BASE_URL")
-    if base_url:
-        return OpenAI(api_key=api_key, base_url=base_url)
-    return OpenAI(api_key=api_key)
+    return OpenAI(api_key=config.api_key, base_url=config.base_url or None)
 
 
 def _create_chat_completion(client: OpenAI, **kwargs):

@@ -1,0 +1,15 @@
+.git/
+.github/
+.venv/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+backend/.env
+backend/models/
+backend/chroma_db/
+backend/data/
+backend/knowledge/*
+backend/uploads/*
+backend/outputs/*
+docs/
+*.log
