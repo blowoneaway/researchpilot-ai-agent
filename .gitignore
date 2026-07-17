@@ -21,6 +21,13 @@ backend/.env
 .DS_Store
 Thumbs.db
 
+# Local persistence
+backend/data/
+backend/chroma_db/
+backend/models/
+backend/knowledge/*
+!backend/knowledge/.gitkeep
+
 # Runtime artifacts
 uploads/*
 backend/uploads/*

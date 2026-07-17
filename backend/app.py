@@ -10,9 +10,15 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from agent import run_agent
+from database import (
+    add_message, create_conversation, get_conversation, init_db,
+    list_conversations, list_knowledge_documents, save_knowledge_metadata,
+)
 from tools.agent_tools import build_file_preview, get_upload_path
 from tools.file_reader import read_csv
 
@@ -28,8 +34,10 @@ UPLOAD_DIR = BASE_DIR / "uploads"
 
 
 class ChatRequest(BaseModel):
-    file_id: str = Field(..., description="The file_id returned by /api/upload.")
+    file_id: str = Field("", description="The file_id returned by /api/upload.")
     question: str = Field(..., description="Natural language question for the agent.")
+    conversation_id: str | None = None
+    knowledge_id: str | None = None
 
 app = FastAPI(
     title="ResearchPilot API",
@@ -43,6 +51,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+init_db()
 
 
 @app.get("/health")
@@ -81,18 +91,43 @@ async def chat(request: ChatRequest) -> dict:
     file_id = request.file_id.strip()
     question = request.question.strip()
 
-    if not file_id:
-        raise HTTPException(status_code=400, detail="file_id is required.")
     if not question:
         raise HTTPException(status_code=400, detail="question is required.")
 
-    try:
-        get_upload_path(file_id)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if file_id:
+        try:
+            get_upload_path(file_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    if not file_id and not request.knowledge_id:
+        raise HTTPException(status_code=400, detail="file_id or knowledge_id is required.")
+
+    sources = []
+    agent_question = question
+    if request.knowledge_id:
+        try:
+            from knowledge_base import retrieve_knowledge
+            rag = retrieve_knowledge(question, request.knowledge_id)
+            sources = rag["sources"]
+            context = "\n\n".join(item["content"] for item in sources)
+            agent_question = f"Use this retrieved knowledge as evidence:\n{context}\n\nQuestion: {question}"
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
-        return run_agent(file_id=file_id, question=question)
+        if file_id:
+            result = run_agent(file_id=file_id, question=agent_question)
+        else:
+            result = _answer_from_knowledge(agent_question)
+        result["sources"] = sources
+        result["conversation_id"] = request.conversation_id
+        if request.conversation_id:
+            add_message(request.conversation_id, "user", question, {"file_id": file_id, "knowledge_id": request.knowledge_id})
+            add_message(request.conversation_id, "assistant", result["answer"], result)
+        return result
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -121,3 +156,67 @@ async def _save_upload(file: UploadFile, filename: str, file_id: str) -> Path:
 
     upload_path.write_bytes(content)
     return upload_path
+
+
+class ConversationRequest(BaseModel):
+    title: str = "New conversation"
+
+
+@app.get("/api/conversations")
+def conversations() -> list[dict]:
+    return list_conversations()
+
+
+@app.post("/api/conversations")
+def new_conversation(request: ConversationRequest) -> dict:
+    return create_conversation(request.title)
+
+
+@app.get("/api/conversations/{conversation_id}")
+def conversation(conversation_id: str) -> dict:
+    try:
+        return get_conversation(conversation_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/knowledge")
+def knowledge_documents() -> list[dict]:
+    return list_knowledge_documents()
+
+
+@app.post("/api/knowledge")
+async def upload_knowledge(file: UploadFile = File(...)) -> dict:
+    try:
+        from knowledge_base import index_document, save_knowledge_file
+        knowledge_id, path = save_knowledge_file(file.filename or "", await file.read())
+        result = index_document(knowledge_id, path)
+        save_knowledge_metadata(knowledge_id, result["filename"], result["chunk_count"])
+        return result
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _answer_from_knowledge(prompt: str) -> dict:
+    from openai import OpenAI
+    import os
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY is not set.")
+    client = OpenAI(api_key=api_key, base_url=os.getenv("OPENAI_BASE_URL") or None)
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL_NAME", "gpt-4o-mini"),
+        messages=[{"role": "system", "content": "Answer only from the supplied evidence. Say when evidence is insufficient."}, {"role": "user", "content": prompt}],
+        temperature=0.1,
+    )
+    return {"answer": response.choices[0].message.content or "No answer produced.", "tool_trace": [{"tool": "rag_retriever", "arguments": {}, "result": {"status": "completed"}}], "charts": [], "report_path": None}
+
+
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
+if FRONTEND_DIR.exists():
+    app.mount("/outputs", StaticFiles(directory=BASE_DIR / "outputs"), name="generated-outputs")
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    def frontend() -> FileResponse:
+        return FileResponse(FRONTEND_DIR / "index.html")

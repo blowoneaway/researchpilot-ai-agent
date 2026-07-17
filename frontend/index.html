@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ResearchPilot · AI 实验研究助手</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><span>RP</span><div><strong>ResearchPilot</strong><small>AI Research Agent</small></div></div>
+      <button id="newChat" class="primary">＋ 新建研究对话</button>
+      <p class="label">历史会话</p><div id="conversations" class="history"></div>
+      <div class="status"><i></i><span>Agent 服务在线</span></div>
+    </aside>
+    <main>
+      <header><div><h1>实验研究工作台</h1><p>上传实验数据或研究文档，让 Agent 检索证据、调用工具并给出结论</p></div><a href="/docs" target="_blank">API Docs ↗</a></header>
+      <section class="workspace">
+        <div class="upload-grid">
+          <label class="upload"><b>📊 实验 CSV</b><span id="csvName">选择模型训练结果</span><input id="csvFile" type="file" accept=".csv"></label>
+          <label class="upload"><b>📚 RAG 知识库</b><span id="kbName">上传 PDF / TXT / MD</span><input id="kbFile" type="file" accept=".pdf,.txt,.md"></label>
+        </div>
+        <div id="contextBar" class="context">尚未选择数据源</div>
+        <div id="messages" class="messages">
+          <div class="welcome"><div class="orb">✦</div><h2>从数据到结论，一次对话完成</h2><p>我可以比较模型指标、检测训练异常、生成图表与报告，也可以从你的文档中检索证据。</p><div class="chips"><button>哪个模型表现最好？</button><button>检测训练过程中的异常</button><button>结合知识库解释实验结果</button></div></div>
+        </div>
+        <form id="chatForm"><textarea id="question" rows="1" placeholder="输入研究问题…" required></textarea><button id="send" type="submit">发送 ↑</button></form>
+      </section>
+    </main>
+  </div>
+  <script src="/assets/app.js"></script>
+</body></html>

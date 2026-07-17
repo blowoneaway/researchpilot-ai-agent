@@ -1,93 +1,35 @@
-# ResearchPilot
+# ResearchPilot AI Agent
 
-ResearchPilot is a FastAPI-based AI research experiment agent. Upload a machine-learning experiment CSV, ask a question in natural language, and receive an evidence-based answer with transparent tool traces, generated charts, and an optional Markdown report.
+一个面向机器学习实验分析的全栈 AI Agent。用户可以上传实验 CSV 和研究文档，通过自然语言触发数据分析工具或 RAG 检索，获得带工具轨迹、图表、报告与来源引用的回答。会话和知识库元数据会持久化保存。
 
-ResearchPilot 是一个基于 FastAPI 和 OpenAI-compatible Tool Calling 的科研实验分析 Agent。它可以读取机器学习实验 CSV，通过自然语言问题自动完成字段识别、模型比较、训练问题检测、图表生成和 Markdown 报告生成。
+## 项目亮点
 
-## Highlights
+- **Agent 工具调用**：基于 OpenAI-compatible Function Calling，自主选择 CSV 读取、Schema 识别、模型比较、训练异常检测、图表和报告工具。
+- **LangChain RAG**：使用 LangChain Loader、RecursiveCharacterTextSplitter、OpenAI Embeddings 与 Chroma，支持 PDF、TXT、Markdown 知识库。
+- **可解释执行**：API 和前端展示 `tool_trace`、RAG 来源、生成图表与 Markdown 报告。
+- **数据持久化**：SQLite 保存会话、消息和知识库元数据；Chroma 持久化向量索引。
+- **完整前端**：提供数据上传、知识库上传、对话、历史会话、引用与结果展示页面。
+- **工程化**：FastAPI、Docker Compose、环境变量配置与 Pytest 自动化测试。
 
-- OpenAI-compatible Tool Calling，支持 OpenAI、DeepSeek 等兼容服务
-- 返回完整 `tool_trace`，便于观察 Agent 的工具选择和执行结果
-- 自动识别 model、accuracy、F1、loss、epoch、lr 和 batch size 字段
-- 比较模型指标并选出表现最佳的模型
-- 生成指标对比图和训练曲线
-- 检测 loss oscillation、loss increase 和可能的训练不稳定
-- 生成可分享的 Markdown 实验报告
-- 支持本地运行与 Docker Compose 部署
-
-## Demo Result
-
-使用仓库中的 `backend/examples/experiment_results.csv` 进行完整分析时，ResearchPilot 会识别 9 条实验记录，并根据最高 accuracy 选出 `roberta-base`：
-
-- Best accuracy: `0.889`
-- Best F1: `0.883`
-- Lowest loss: `0.329`
-- Generated charts: `2`
-- Generated report: `1`
-
-### Model Metric Comparison
-
-![Model metric comparison](docs/images/metric_comparison.png)
-
-### Training Curve
-
-![Training curve](docs/images/training_curve.png)
-
-## Agent Workflow
-
-```mermaid
-flowchart TD
-    A[Upload experiment CSV] --> B[FastAPI Backend]
-    B --> C[LLM Agent]
-    C --> D{Tool Calling}
-    D --> E[Read CSV]
-    D --> F[Inspect Schema]
-    D --> G[Compare Models]
-    D --> H[Generate Charts]
-    D --> I[Detect Training Issues]
-    D --> J[Generate Report]
-    E --> K[Tool Trace]
-    F --> K
-    G --> K
-    H --> K
-    I --> K
-    J --> K
-    K --> L[Answer + Charts + Report]
-```
-
-## Tech Stack
-
-- Python 3.11+
-- FastAPI and Uvicorn
-- Pandas and Matplotlib
-- OpenAI Python SDK
-- Pydantic
-- Pytest
-- Docker Compose
-
-## Project Structure
+## 系统架构
 
 ```text
-researchpilot-ai-agent/
-|-- backend/
-|   |-- app.py                 # FastAPI endpoints
-|   |-- agent.py               # Tool-calling Agent loop
-|   |-- tools/                 # Analysis and generation tools
-|   |-- tests/                 # Automated tests
-|   |-- examples/              # Example experiment CSV
-|   |-- uploads/               # Runtime uploads
-|   |-- outputs/               # Generated charts and reports
-|   |-- .env.example
-|   |-- Dockerfile
-|   `-- requirements.txt
-|-- docs/images/               # README demo images
-|-- docker-compose.yml
-`-- README.md
+Browser UI
+   │
+FastAPI API ── SQLite (conversations / messages / knowledge metadata)
+   │
+   ├── ResearchPilot Tool-calling Agent
+   │      ├── CSV / schema / statistics
+   │      ├── chart / issue detection
+   │      └── Markdown report
+   │
+   └── LangChain RAG ── Chroma Vector Store
+          ├── PDF / TXT / Markdown loader
+          ├── text splitter
+          └── OpenAI-compatible embeddings
 ```
 
-## Local Setup
-
-Run the following commands from the project root:
+## 快速启动
 
 ```powershell
 cd backend
@@ -97,147 +39,70 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Configure `backend/.env`:
+在 `backend/.env` 中配置兼容 OpenAI API 的模型与 Embedding 服务：
 
 ```env
 OPENAI_API_KEY=your_api_key
 OPENAI_BASE_URL=https://api.openai.com/v1
 MODEL_NAME=gpt-4o-mini
+EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-For DeepSeek:
-
-```env
-OPENAI_BASE_URL=https://api.deepseek.com
-MODEL_NAME=deepseek-chat
-```
-
-`backend/.env` is loaded automatically when the Agent starts. Existing process-level environment variables take precedence over values in the file.
-
-Start the API from the `backend` directory:
+启动：
 
 ```powershell
+cd backend
 uvicorn app:app --reload
 ```
 
-Open the interactive Swagger documentation at <http://127.0.0.1:8000/docs>.
+- 前端工作台：<http://127.0.0.1:8000>
+- Swagger：<http://127.0.0.1:8000/docs>
 
-## Docker
-
-Run from the project root:
+也可以使用 Docker：
 
 ```powershell
 docker compose up --build
 ```
 
-The API will be available at <http://127.0.0.1:8000> and the Swagger documentation at <http://127.0.0.1:8000/docs>.
+## 演示流程
 
-Uploaded files and generated outputs are persisted through the bind mounts configured in `docker-compose.yml`.
+1. 新建研究对话。
+2. 上传 `backend/examples/experiment_results.csv`。
+3. 询问“比较所有模型，检测训练异常并生成图表和报告”。
+4. 上传 PDF/TXT/Markdown 研究资料作为知识库。
+5. 选择知识库后提问，查看回答中的引用文件、页码与 Agent 工具轨迹。
+6. 刷新页面后从历史会话恢复结果。
 
-## API Usage
+## API
 
-### Health Check
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | 服务健康检查 |
+| POST | `/api/upload` | 上传实验 CSV |
+| POST | `/api/knowledge` | 上传并索引知识文档 |
+| GET | `/api/knowledge` | 知识文档列表 |
+| POST | `/api/conversations` | 创建会话 |
+| GET | `/api/conversations` | 会话列表 |
+| GET | `/api/conversations/{id}` | 会话和消息历史 |
+| POST | `/api/chat` | Agent / RAG 问答 |
 
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-### Upload a CSV
-
-```bash
-curl -X POST "http://127.0.0.1:8000/api/upload" \
-  -F "file=@backend/examples/experiment_results.csv"
-```
-
-The response contains a `file_id` and a compact preview:
-
-```json
-{
-  "file_id": "abc123",
-  "filename": "experiment_results.csv",
-  "preview": {
-    "columns": ["model", "epoch", "accuracy", "f1", "loss", "lr", "batch_size"],
-    "row_count": 9,
-    "rows": []
-  }
-}
-```
-
-### Ask the Agent
-
-Use the `file_id` returned by the upload endpoint:
-
-```bash
-curl -X POST "http://127.0.0.1:8000/api/chat" \
-  -H "Content-Type: application/json" \
-  -d '{"file_id":"abc123","question":"Compare the models, generate charts, and create a short report."}'
-```
-
-Response shape:
-
-```json
-{
-  "answer": "roberta-base performs best based on accuracy (0.8890).",
-  "tool_trace": [
-    {
-      "tool": "compare_models_tool",
-      "arguments": {"file_id": "abc123"},
-      "result": {
-        "best_model": {
-          "model": "roberta-base",
-          "selection_metric": "accuracy",
-          "selection_rule": "highest",
-          "value": 0.889
-        }
-      }
-    }
-  ],
-  "charts": [
-    "outputs/charts/abc123_metric_comparison.png",
-    "outputs/charts/abc123_training_curve.png"
-  ],
-  "report_path": "outputs/reports/abc123_experiment_results_report.md"
-}
-```
-
-The actual `tool_trace` can contain several calls depending on the question. A full analysis request typically invokes CSV reading, schema detection, model comparison, chart generation, issue detection, and report generation.
-
-## Example Questions
-
-```text
-Which model performs best in this experiment?
-Why does model A perform worse than model B?
-Is there any sign of overfitting or unstable loss?
-Generate comparison charts and a short experiment report.
-```
-
-## Tests
-
-Run all tests from the `backend` directory:
+## 测试
 
 ```powershell
+cd backend
 python -m pytest -q
 ```
 
-The test suite covers:
+测试覆盖健康检查、上传、Agent API、工具执行、Schema 检测、统计分析、会话和知识库元数据持久化。
 
-- Health check and CSV upload
-- Successful and failed `/api/chat` requests
-- LLM provider error conversion
-- Schema alias detection
-- Numeric metric conversion and best-model selection
-- Agent analysis tools, chart generation, and report generation
+## 简历描述
 
-## Resume Description
+设计并实现 ResearchPilot 全栈 AI 研究 Agent：基于 FastAPI 与 OpenAI-compatible Tool Calling 编排 CSV 分析、模型对比、训练异常检测、图表及报告生成工具；使用 LangChain、Chroma 和 Embeddings 构建支持 PDF/TXT/Markdown 的 RAG 知识库，并通过 SQLite 持久化会话与消息；实现可展示工具轨迹、来源引用和分析产物的响应式 Web 工作台，配套 Docker Compose 与 Pytest 自动化测试。
 
-**English:** Built a FastAPI-based AI research experiment agent using OpenAI-compatible function calling to analyze machine-learning experiment CSV files. Implemented tool orchestration for schema inspection, model comparison, chart generation, training issue detection, and Markdown report generation, with transparent tool traces for decision visibility.
+## 后续演进
 
-**中文：** 基于 FastAPI 和 OpenAI-compatible Tool Calling 构建 AI 科研实验分析 Agent，支持上传机器学习实验 CSV，并通过自然语言问题触发字段识别、模型对比、图表生成、训练问题检测和 Markdown 报告生成；API 返回分析结论与完整工具调用轨迹，使 Agent 的决策过程更加透明、可解释。
-
-## Roadmap
-
-- V1.5: Open-source polish and stable demo
-- V2: Planner, Memory, and Reflection
-- V3: PDF, `train.log`, and `config.yaml` analysis
-- V4: LangGraph workflow
-- V5: Multi-agent research copilot
+- SSE 流式响应与任务进度
+- PostgreSQL + pgvector 与 Alembic
+- 用户认证、知识库权限和对象存储
+- LangGraph Planner / Reflection 工作流
+- RAG 检索质量评估与 Agent 可观测性

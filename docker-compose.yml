@@ -1,11 +1,16 @@
 services:
   researchpilot-backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
     env_file:
       - path: ./backend/.env
         required: false
     volumes:
-      - ./backend/uploads:/app/uploads
-      - ./backend/outputs:/app/outputs
+      - ./backend/uploads:/app/backend/uploads
+      - ./backend/outputs:/app/backend/outputs
+      - ./backend/data:/app/backend/data
+      - ./backend/knowledge:/app/backend/knowledge
+      - ./backend/chroma_db:/app/backend/chroma_db

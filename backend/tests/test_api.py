@@ -26,6 +26,16 @@ def test_health_endpoint():
     assert response.json()["status"] == "ok"
 
 
+def test_conversation_api_roundtrip(monkeypatch, tmp_path):
+    import database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "api.db")
+    database.init_db()
+    created = client.post("/api/conversations", json={"title": "Demo"})
+    assert created.status_code == 200
+    conversation_id = created.json()["id"]
+    assert client.get(f"/api/conversations/{conversation_id}").json()["title"] == "Demo"
+
+
 def test_upload_example_csv_returns_file_id_and_preview():
     body = _upload_example_csv()
     assert body["file_id"]
